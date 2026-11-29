@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+.venv/
+*.__pycache__
+
+# System files
+.DS_Store
+
+# Environment variables
+.env
+.env.*
