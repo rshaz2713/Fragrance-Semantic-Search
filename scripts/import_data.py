@@ -75,6 +75,38 @@ def import_perfumes(conn):
     print("Successfully imported perfumes")
 
 
+def import_perfume_notes(conn):
+    csv_path = Path(__file__).resolve().parent.parent / "data" / "perfumes.csv"
+
+    with open(csv_path, newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+
+        with conn.cursor() as cur:
+            for row in reader:
+                perfume_id = row["id"]
+
+                # Notes are semicolon-delimited
+                notes = row["notes"].split(";")
+
+                for note in notes:
+                    note = note.strip()
+
+                    # Disregard empty notes
+                    if not note:
+                        continue
+
+                    cur.execute(
+                        """
+                        INSERT INTO perfume_note (perfume_id, note)
+                        VALUES (%s, %s)
+                        ON CONFLICT (perfume_id, note) DO NOTHING
+                        """,
+                        (perfume_id, note)
+                    )
+
+    print("Successfully imported perfume notes")
+
+
 def main():
     with psycopg.connect(
         host=os.environ["HOST"],
@@ -85,6 +117,7 @@ def main():
     ) as conn:
         import_houses(conn)
         import_perfumes(conn)
+        import_perfume_notes(conn)
 
 
 if __name__ == "__main__":
