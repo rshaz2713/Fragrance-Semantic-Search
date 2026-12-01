@@ -39,6 +39,31 @@ def fetch_perfumes(conn):
         return cur.fetchall()
 
 
+def build_searchable_text(perfume):
+    (
+        perfume_id,
+        name,
+        house,
+        family,
+        secondary_family,
+        character,
+        description,
+        notes
+    ) = perfume
+
+    text = (
+        f"Fragrance: {name}\n"
+        f"House: {house}\n"
+        f"Family: {family or ''}\n"
+        f"Secondary family: {secondary_family or ''}\n"
+        f"Character: {character or ''}\n"
+        f"Notes: {notes}\n"
+        f"Description: {description or ''}"
+    )
+
+    return text
+
+
 def main():
     print("Fragrance embedding generator")
     print(f"Embedding model: {MODEL_NAME}")
@@ -52,6 +77,17 @@ def main():
     ) as conn:
         perfumes = fetch_perfumes(conn)
         print(f"Retrieved {len(perfumes)} perfumes")
+
+        texts = []
+        perfume_ids = []
+
+        for perfume in perfumes:
+            perfume_ids.append(perfume[0])
+            texts.append(build_searchable_text(perfume))
+
+        print(f"Prepared {len(texts)} searchable documents")
+        print("\nFirst document:")
+        print(texts[0])
 
 
 if __name__ == "__main__":
