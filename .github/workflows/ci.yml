@@ -10,7 +10,7 @@ jobs:
 
     steps:
       - name: Check out repo
-      - uses: actions/checkout@v4
+        uses: actions/checkout@v4
     
       - name: Start PostgreSQL
         run: docker compose up -d --wait
