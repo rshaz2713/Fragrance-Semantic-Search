@@ -80,6 +80,26 @@ def embed(texts):
     return [list(map(float, vector)) for vector in vectors]
 
 
+def to_pgvector(values):
+    return "[" + ",".join(f"{x:.6f}" for x in values) + "]"
+
+
+def save_embeddings(conn, perfume_ids, embeddings):
+    with conn.cursor() as cur:
+        for perfume_id, embedding in zip(perfume_ids, embeddings):
+            cur.execute(
+                """
+                UPDATE perfume
+                SET embedding = %s::vector
+                WHERE perfume_id = %s
+                AND embedding IS NULL;
+                """,
+                (to_pgvector(embedding), perfume_id)
+            )
+
+    print(f"Saved {len(embeddings)} embeddings to PostgreSQL")
+
+
 def main():
     print("Fragrance embedding generator")
     print(f"Embedding model: {MODEL_NAME}")
@@ -112,6 +132,8 @@ def main():
 
         print(f"\nSuccessfully generated {len(embeddings)} embeddings")
         print(f"Dimensions: {DIMENSIONS}")
+
+        save_embeddings(conn, perfume_ids, embeddings)
 
 
 if __name__ == "__main__":
