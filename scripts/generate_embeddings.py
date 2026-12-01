@@ -13,7 +13,7 @@ MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 DIMENSIONS = 384
 
 
-def fetch_perfumes(conn):
+def fetch_perfumes_needing_embeddings(conn):
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -34,6 +34,7 @@ def fetch_perfumes(conn):
                 ON p.house_id = h.house_id
             LEFT JOIN perfume_note n
                 ON p.perfume_id = n.perfume_id
+            WHERE p.embedding IS NULL
             GROUP BY p.perfume_id, h.name
             ORDER BY p.perfume_id;
             """
@@ -111,9 +112,13 @@ def main():
         user=os.environ["PGUSER"],
         password=os.environ["PASSWORD"]
     ) as conn:
-        perfumes = fetch_perfumes(conn)
+        perfumes = fetch_perfumes_needing_embeddings(conn)
         print(f"Retrieved {len(perfumes)} perfumes")
 
+        if not perfumes:
+            print("No new embeddings needed, all perfumes are set")
+            return
+    
         texts = []
         perfume_ids = []
 
