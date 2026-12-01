@@ -23,8 +23,8 @@ def import_houses(conn):
                         house_id, name, founded, country,
                         type, overview, url
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (house_id) DO NOTHING
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (house_id) DO NOTHING;
                     """,
                     (
                         row["id"],
@@ -55,8 +55,8 @@ def import_perfumes(conn):
                         concentration, family, secondary_family,
                         character, description, url
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (perfume_id) DO NOTHING
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (perfume_id) DO NOTHING;
                     """,
                     (
                         row["id"],
@@ -98,8 +98,8 @@ def import_perfume_notes(conn):
                     cur.execute(
                         """
                         INSERT INTO perfume_note (perfume_id, note)
-                        VALUES (%s, %s)
-                        ON CONFLICT (perfume_id, note) DO NOTHING
+                            VALUES (%s, %s)
+                            ON CONFLICT (perfume_id, note) DO NOTHING;
                         """,
                         (perfume_id, note)
                     )

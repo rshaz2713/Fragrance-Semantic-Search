@@ -17,26 +17,20 @@ def fetch_perfumes_needing_embeddings(conn):
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT
-                p.perfume_id,
-                p.name,
-                h.name AS house_name,
-                p.family,
-                p.secondary_family,
-                p.character,
+            SELECT p.perfume_id, p.name, h.name AS house_name,
+                p.family, p.secondary_family, p.character,
                 p.description,
                 COALESCE(
                     STRING_AGG(n.note, '; ' ORDER BY n.note),
                     ''
                 ) AS notes
-            FROM perfume p
-            JOIN house h
-                ON p.house_id = h.house_id
-            LEFT JOIN perfume_note n
-                ON p.perfume_id = n.perfume_id
-            WHERE p.embedding IS NULL
-            GROUP BY p.perfume_id, h.name
-            ORDER BY p.perfume_id;
+                FROM perfume p
+                JOIN house h ON p.house_id = h.house_id
+                LEFT JOIN perfume_note n
+                    ON p.perfume_id = n.perfume_id
+                WHERE p.embedding IS NULL
+                GROUP BY p.perfume_id, h.name
+                ORDER BY p.perfume_id;
             """
         )
 
@@ -87,9 +81,9 @@ def save_embeddings(conn, perfume_ids, embeddings):
             cur.execute(
                 """
                 UPDATE perfume
-                SET embedding = %s::vector
-                WHERE perfume_id = %s
-                AND embedding IS NULL;
+                    SET embedding = %s::vector
+                    WHERE perfume_id = %s
+                    AND embedding IS NULL;
                 """,
                 (to_pgvector(embedding), perfume_id)
             )

@@ -31,11 +31,10 @@ def exact_search(conn, query_vector):
         cur.execute("SET LOCAL enable_indexscan = off;")
         cur.execute(
             """
-            SELECT perfume_id
-            FROM perfume
-            WHERE embedding IS NOT NULL
-            ORDER BY embedding <=> %s::vector
-            LIMIT 10;
+            SELECT perfume_id FROM perfume
+                WHERE embedding IS NOT NULL
+                ORDER BY embedding <=> %s::vector
+                LIMIT 10;
             """,
             (to_pgvector(query_vector),)
         )

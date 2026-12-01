@@ -15,18 +15,16 @@ def search_perfumes(conn, query_vector):
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT
-                p.name,
-                h.name AS house,
+            SELECT p.name, h.name AS house,
                 ROUND(
                     (1 - (p.embedding <=> %s::vector))::numeric,
                     4
                 ) AS cosine_similarity
-            FROM perfume p
-            JOIN house h ON p.house_id = h.house_id
-            WHERE p.embedding IS NOT NULL
-            ORDER BY p.embedding <=> %s::vector
-            LIMIT 10;
+                FROM perfume p
+                JOIN house h ON p.house_id = h.house_id
+                WHERE p.embedding IS NOT NULL
+                ORDER BY p.embedding <=> %s::vector
+                LIMIT 10;
             """,
             (to_pgvector(query_vector), to_pgvector(query_vector))
         )
