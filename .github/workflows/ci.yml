@@ -1,0 +1,41 @@
+name: Fragrance Search CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repo
+      - uses: actions/checkout@v4
+    
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait
+      
+      - name: Create DB schema
+        run: |
+          docker compose exec -T db psql \
+            -v ON_ERROR_STOP=1 \
+            -U postgres \
+            -d fragrance_project < sql/schema.sql
+      
+      - name: Verify tables and pgvector
+        run: |
+          docker compose exec -T db psql \
+            -v ON_ERROR_STOP=1 \
+            -U postgres \
+            -d fragrance_project \
+            -c "SELECT extversion FROM pg_extension WHERE extname = 'vector';"
+          
+          docker compose exec -T db psql \
+          -v ON_ERROR_STOP=1 \
+          -U postgres \
+          -d fragrance_project \
+          -c "\dt"
+        
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down
