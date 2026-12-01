@@ -1,3 +1,138 @@
 # Fragrance Semantic Search
 
-A PostgreSQL and pgvector-based semnatic search system using the [Scento Perfume Database](https://huggingface.co/datasets/scento/perfume-database).
+A PostgreSQL and pgvector-based application for searching fragrances using natural-language descriptions. As of now, the app is a CLI prototype.
+
+The system combines a relational database of fragrance houses, perfumes, and notes with semantic vector search. Users can describe a scent (e.g., "a warm spicy fragrance with amber and oud").
+
+Tech Stack:
+* PostgreSQL 18 and pgvector 0.8.2
+* Python, psycopg for data ingestion + queries
+* Sentence Transformers (all-MiniLM-L6-v2) for embeddings
+* HNSW indexing for approx. cosine-distance search
+* Docker Compose and GitHub Actions
+
+
+## Repo Structure
+
+```
+sql/schema.sql                  Database schema and constraints
+sql/hnsw_index.sql              HNSW cosine-distance index
+scripts/import_data.py          CSV ingestion
+scripts/generate_embeddings.py  Document embeddings
+scripts/fragrance_search.py     Interactive semantic search
+scripts/evaluate_search.py      Search evaluation
+scripts/vector_utils.py         Shared vector serialization
+```
+
+## Dataset and Embeddings
+
+This project uses the 10/29/2026 snapshot of the [Scento Perfume Database](https://huggingface.co/datasets/scento/perfume-database). (See bottom of README.md for license)
+
+The collection contains:
+* 160 fragrance houses
+* 1479 perfumes
+* 12,271 perfume-note relationships
+
+Embeddings were generated with 384 dimensions using this data.
+
+There are limitations:
+* The dataset is relatively small so HNSW may not proivde a substantial latency improvement over exact search
+* Embedding similarity doesn't guarantee that every retrieved fragrance matches your preferences
+* Embeddings must be regenerated if the source attributes change
+
+## Database Design
+
+The relational schema, defined in [schema.sql](sql/schema.sql), consists of 3 tables:
+* `house`: fragrance houses and associated metadata
+* `perfume`: fragranes, their descriptive attributes, and a `vector(384)` embedding column
+* `perfume_note`: individual fragrance notes associated with perfumes
+
+Each perfume belongs to one house and may have multiple notes. Notes are stored separately rather than as a repeating field in the `perfume` table.
+
+## Local Setup
+
+1. Requirements
+
+Install Docker with Docker Compos and Python. Create and activate a virtual environment, then install dependencies:
+
+``` bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+2. Start PostgreSQL
+
+``` bash
+docker compose up -d --wait
+```
+
+Docker Compose starts PostgreSQL with pgvector enabled in the container image. The database is accessible locally on port 5434.
+
+3. Configure the application
+
+Create a `.env` file in the project root:
+
+```
+HOST=127.0.0.1
+PORT=5434
+DATABASE=fragrance_project
+PGUSER=postgres
+PASSWORD=fragrance_local_dev
+```
+
+These credentials match the local development configuration in docker-compose.yml and are not to be used in production deployment.
+
+4. Create the database schema
+
+``` bash
+docker compose exec -T db psql \
+  -v ON_ERROR_STOP=1 \
+  -U postgres \
+  -d fragrance_project < sql/schema.sql
+```
+
+5. Import the fragrance dataset
+
+Download the dataset manually and place `houses.csv` and `perfumes.csv` in the `data/` For identical records, use the 10/29/2026 dataset snapshot. Then import the data:
+
+``` bash
+python scripts/import_data.py
+```
+
+6. Generate embeddings
+
+``` bash
+python scripts/generate_embeddings.py
+```
+
+This script constructs searchable descriptions from fragrance names, houses, families, characteristics, notes, and descriptions. It encodes these documents using all-MiniLM-L6-v2 and stores normalized 384-dimensional vectors in PostgreSQL.
+
+The model may need to be downloaded on the first run.
+
+7. Run semantic search
+
+``` bash
+python scripts/fragrance_search.py
+```
+
+Enter a natural-language fragrance description to retrieve the ten nearest perfumes ranked by cosine similarity.
+
+8. Create the HNSW index
+
+``` bash
+docker compose exec -T db psql \
+  -v ON_ERROR_STOP=1 \
+  -U postgres \
+  -d fragrance_project < sql/hnsw_index.sql
+```
+
+The index uses cosine-distance operator support with m = 16 and ef_construction = 64. The index is created after loading embeddings so it includes the populated collection.
+
+## Data attribution
+
+Scento Perfume Database (October 29, 2026). Scento. https://www.scento.com/perfume-database
+
+Dataset licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+The fragrance data is attributed to Scento. The database schema, retrieval scripts, and evaluation implementation are developed for this project.
