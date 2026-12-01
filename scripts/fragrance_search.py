@@ -4,15 +4,11 @@ from pathlib import Path
 import psycopg
 from dotenv import load_dotenv
 from sentence_transformers import SentenceTransformer
-
+from vector_utils import to_pgvector
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 MODEL_NAME= "sentence-transformers/all-MiniLM-L6-v2"
-
-
-def to_pgvector(values):
-    return "[" + ",".join(f"{x:.6f}" for x in values) + "]"
 
 
 def search_perfumes(conn, query_vector):

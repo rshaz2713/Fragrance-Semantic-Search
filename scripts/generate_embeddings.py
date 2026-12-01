@@ -5,7 +5,7 @@ from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
-
+from vector_utils import to_pgvector
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -79,10 +79,6 @@ def embed(texts):
     )
 
     return [list(map(float, vector)) for vector in vectors]
-
-
-def to_pgvector(values):
-    return "[" + ",".join(f"{x:.6f}" for x in values) + "]"
 
 
 def save_embeddings(conn, perfume_ids, embeddings):
