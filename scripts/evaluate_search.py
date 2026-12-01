@@ -28,6 +28,7 @@ QUERIES = [
 
 def exact_search(conn, query_vector):
     with conn.cursor() as cur:
+        cur.execute("SET LOCAL enable_indexscan = off;")
         cur.execute(
             """
             SELECT perfume_id
