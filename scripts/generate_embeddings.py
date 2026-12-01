@@ -1,3 +1,5 @@
+from sentence_transformers import SentenceTransformer
+
 import os
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+DIMENSIONS = 384
 
 
 def fetch_perfumes(conn):
@@ -64,6 +67,19 @@ def build_searchable_text(perfume):
     return text
 
 
+def embed(texts):
+    model = SentenceTransformer(MODEL_NAME)
+
+    vectors = model.encode(
+        texts,
+        batch_size=64,
+        normalize_embeddings=True,
+        show_progress_bar=True
+    )
+
+    return [list(map(float, vector)) for vector in vectors]
+
+
 def main():
     print("Fragrance embedding generator")
     print(f"Embedding model: {MODEL_NAME}")
@@ -87,7 +103,15 @@ def main():
 
         print(f"Prepared {len(texts)} searchable documents")
         print("\nFirst document:")
-        print(texts[0])
+        print(texts[0] + "\n")
+
+        embeddings = embed(texts)
+
+        assert len(embeddings) == len(perfume_ids)
+        assert all(len(vector) == DIMENSIONS for vector in embeddings)
+
+        print(f"\nSuccessfully generated {len(embeddings)} embeddings")
+        print(f"Dimensions: {DIMENSIONS}")
 
 
 if __name__ == "__main__":
