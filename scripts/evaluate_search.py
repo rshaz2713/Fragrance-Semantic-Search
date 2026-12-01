@@ -14,6 +14,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 DIMENSIONS = 384
 
+# These are the natural language queries used for evaluation
 QUERIES = [
     "A warm, spicy fragrance with amber and oud",
     "A fresh citrus fragrance for a hot summer afternoon",
@@ -27,19 +28,42 @@ QUERIES = [
 
 
 def exact_search(conn, query_vector):
-    with conn.cursor() as cur:
-        cur.execute("SET LOCAL enable_indexscan = off;")
-        cur.execute(
-            """
-            SELECT perfume_id FROM perfume
-                WHERE embedding IS NOT NULL
-                ORDER BY embedding <=> %s::vector
-                LIMIT 10;
-            """,
-            (to_pgvector(query_vector),)
-        )
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL enable_indexscan = off;")
+            cur.execute(
+                """
+                SELECT perfume_id FROM perfume
+                    WHERE embedding IS NOT NULL
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT 10;
+                """,
+                (to_pgvector(query_vector),)
+            )
 
-        return [row[0] for row in cur.fetchall()]
+            return [row[0] for row in cur.fetchall()]
+
+
+def hnsw_search(conn, query_vector, ef_search):
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL enable_seqscan = off;")
+            cur.execute(
+                "SELECT set_config('hnsw.ef_search', %s, true);",
+                (str(ef_search),),
+            )
+
+            cur.execute(
+                """
+                SELECT perfume_id FROM perfume
+                    WHERE embedding IS NOT NULL
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT 10;
+                """,
+                (to_pgvector(query_vector),),
+            )
+
+            return [row[0] for row in cur.fetchall()]
 
 
 def main():
@@ -66,13 +90,31 @@ def main():
         password=os.environ["PASSWORD"]
     ) as conn:
 
-        for query, embedding in zip(QUERIES, embeddings):
-            matches = exact_search(conn, embedding)
+        
+        for ef_search in (10, 40, 100):
+            total_matches = 0
 
-            print(f"\nQuery: {query}")
+            print(f"\nHNSW evaluation: ef_search={ef_search}")
 
-            for rank, perfume_id in enumerate(matches, start=1):
-                print(f"{rank}. {perfume_id}")
+            for query, embedding in zip(QUERIES, embeddings):
+                exact_ids = exact_search(conn, embedding)
+                hnsw_ids = hnsw_search(conn, embedding, ef_search)
+
+                matches = len(set(exact_ids) & set(hnsw_ids))
+                recall = matches / len(exact_ids)
+
+                total_matches += matches
+
+                print(f"\nQuery: {query}")
+                print(f"Recall@10: {recall:.3f} ({matches}/10)")
+
+            average_recall = total_matches / (len(QUERIES) * 10)
+
+            print(
+                f"\nOverall recall@10 at ef_search={ef_search}: "
+                f"{average_recall:.3f}"
+        )
+
 
 
 if __name__ == "__main__":
