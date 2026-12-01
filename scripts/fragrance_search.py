@@ -43,7 +43,12 @@ def main():
 
     model = SentenceTransformer(MODEL_NAME)
 
-    query = "A warm, spicy fragrance with amber and oud"
+    query = input("\nDescribe the fragrance you're looking for: ").strip()
+
+    if not query:
+        print("Search query cannot be empty.")
+        return
+    
     query_vector = model.encode(
         query,
         normalize_embeddings=True
