@@ -10,7 +10,7 @@ from vector_utils import to_pgvector
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-DIMENSIONS = 384
+# Dimensions kept at 384
 
 
 def fetch_perfumes_needing_embeddings(conn):
@@ -123,10 +123,9 @@ def main():
         embeddings = embed(texts)
 
         assert len(embeddings) == len(perfume_ids)
-        assert all(len(vector) == DIMENSIONS for vector in embeddings)
+        assert all(len(vector) == 384 for vector in embeddings)
 
         print(f"\nSuccessfully generated {len(embeddings)} embeddings")
-        print(f"Dimensions: {DIMENSIONS}")
 
         save_embeddings(conn, perfume_ids, embeddings)
 

@@ -8,7 +8,7 @@ from vector_utils import to_pgvector
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-MODEL_NAME= "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def search_perfumes(conn, query_vector):
