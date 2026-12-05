@@ -1,5 +1,6 @@
-
 import os
+import statistics
+import time
 from pathlib import Path
 
 import psycopg
@@ -66,6 +67,82 @@ def hnsw_search(conn, query_vector, ef_search):
             return [row[0] for row in cur.fetchall()]
 
 
+def measure_sql_latency(conn, query_vectors, ef_search=None, repetitions=20):
+    timings = []
+
+    # Prepare vectors before starting timer
+    vectors = [to_pgvector(vector) for vector in query_vectors]
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            if ef_search is None:
+                cur.execute("SET LOCAL enable_indexscan = off;")
+            else:
+                cur.execute("SET LOCAL enable_seqscan = off;")
+                cur.execute(
+                    "SELECT set_config('hnsw.ef_search', %s, true);",
+                    (str(ef_search),),
+                )
+
+            for vector in vectors:
+                # Warm up each query before measurement
+                for _ in range(3):
+                    cur.execute(
+                        """
+                        SELECT perfume_id FROM perfume
+                            WHERE embedding IS NOT NULL
+                            ORDER BY embedding <=> %s::vector
+                            LIMIT 10;
+                        """,
+                        (vector,),
+                    )
+
+                for _ in range(repetitions):
+                    start = time.perf_counter()
+
+                    cur.execute(
+                        """
+                        SELECT perfume_id FROM perfume
+                            WHERE embedding IS NOT NULL
+                            ORDER BY embedding <=> %s::vector
+                            LIMIT 10;
+                        """,
+                        (vector,),
+                    )
+                    cur.fetchall()
+
+                    elapsed_ms = (time.perf_counter() - start) * 1000
+                    timings.append(elapsed_ms)
+
+    return statistics.median(timings)
+
+
+def explain_search(conn, query_vector, use_hnsw=False):
+    with conn.transaction():
+        with conn.cursor() as cur:
+            if use_hnsw:
+                cur.execute("SET LOCAL enable_seqscan = off;")
+                cur.execute(
+                    "SELECT set_config('hnsw.ef_search', %s, true);",
+                    ("40",),
+                )
+            else:
+                cur.execute("SET LOCAL enable_indexscan = off;")
+
+            cur.execute(
+                """
+                EXPLAIN (ANALYZE, BUFFERS)
+                SELECT perfume_id FROM perfume
+                    WHERE embedding IS NOT NULL
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT 10;
+                """,
+                (to_pgvector(query_vector),),
+            )
+
+            return "\n".join(row[0] for row in cur.fetchall())
+
+
 def main():
 
     model = SentenceTransformer(MODEL_NAME)
@@ -90,7 +167,6 @@ def main():
         password=os.environ["PASSWORD"]
     ) as conn:
 
-        
         for ef_search in (10, 40, 100):
             total_matches = 0
 
@@ -113,7 +189,26 @@ def main():
             print(
                 f"\nOverall recall@10 at ef_search={ef_search}: "
                 f"{average_recall:.3f}"
-        )
+            )
+
+        print("\nEXACT EXECUTION PLAN")
+        print(explain_search(conn, embeddings[0]))
+
+        print("\nHNSW EXECUTION PLAN (ef_search=40)")
+        print(explain_search(conn, embeddings[0], use_hnsw=True))
+
+        print("\nSQL retrieval latency (median milliseconds)")
+
+        exact_ms = measure_sql_latency(conn, embeddings)
+        print(f"Exact: {exact_ms:.3f} ms")
+
+        for ef_search in (10, 40, 100):
+            hnsw_ms = measure_sql_latency(
+                conn,
+                embeddings,
+                ef_search=ef_search,
+            )
+            print(f"HNSW ef_search={ef_search}: {hnsw_ms:.3f} ms")
 
 
 
