@@ -46,7 +46,7 @@ There are limitations:
 
 The relational schema, defined in [schema.sql](sql/schema.sql), consists of 3 tables:
 * `house`: fragrance houses and associated metadata
-* `perfume`: fragranes, their descriptive attributes, and a `vector(384)` embedding column
+* `perfume`: fragrances, their descriptive attributes, and a `vector(384)` embedding column
 * `perfume_note`: individual fragrance notes associated with perfumes
 
 Each perfume belongs to one house and may have multiple notes. Notes are stored separately rather than as a repeating field in the `perfume` table.
@@ -142,6 +142,8 @@ python scripts/evaluate_search.py
 The script compares exact search with HNSW using 8 natural-language queries. It measures recall@10 and median retrieval latency at `ef_search` values of 10, 40, and 100.
 
 Each method uses 3 warmup runs and 20 timed runs per query. Model loading and embedding generation are excluded from the latency measurements.
+
+You can use your own custom queries for different experimentation and results
 
 ## Concurrency
 
