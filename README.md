@@ -17,6 +17,8 @@ Tech Stack:
 ```
 sql/schema.sql                  Database schema and constraints
 sql/hnsw_index.sql              HNSW cosine-distance index
+sql/concurrency_session_a.sql   Concurrency demo (Session A)
+sql/concurrency_session_b.sql   Concurrency demo (Session B)
 scripts/import_data.py          CSV ingestion
 scripts/generate_embeddings.py  Document embeddings
 scripts/fragrance_search.py     Interactive semantic search
@@ -36,7 +38,7 @@ The collection contains:
 Embeddings were generated with 384 dimensions using this data.
 
 There are limitations:
-* The dataset is relatively small so HNSW may not proivde a substantial latency improvement over exact search
+* The dataset is relatively small and HNSW did not show a meaningful latency improvement over exact search in our experiments
 * Embedding similarity doesn't guarantee that every retrieved fragrance matches your preferences
 * Embeddings must be regenerated if the source attributes change
 
@@ -53,7 +55,7 @@ Each perfume belongs to one house and may have multiple notes. Notes are stored 
 
 1. Requirements
 
-Install Docker with Docker Compos and Python. Create and activate a virtual environment, then install dependencies:
+Install Docker with Docker Compose and Python. Create and activate a virtual environment, then install dependencies:
 
 ``` bash
 python -m venv .venv
@@ -94,7 +96,7 @@ docker compose exec -T db psql \
 
 5. Import the fragrance dataset
 
-Download the dataset manually and place `houses.csv` and `perfumes.csv` in the `data/` For identical records, use the 10/29/2026 dataset snapshot. Then import the data:
+Download the dataset and place `houses.csv` and `perfumes.csv` in the `data/` directory. For identical records, use the 10/29/2026 dataset snapshot. Then import the data:
 
 ``` bash
 python scripts/import_data.py
@@ -110,15 +112,7 @@ This script constructs searchable descriptions from fragrance names, houses, fam
 
 The model may need to be downloaded on the first run.
 
-7. Run semantic search
-
-``` bash
-python scripts/fragrance_search.py
-```
-
-Enter a natural-language fragrance description to retrieve the ten nearest perfumes ranked by cosine similarity.
-
-8. Create the HNSW index
+7. Create the HNSW index
 
 ``` bash
 docker compose exec -T db psql \
@@ -128,6 +122,42 @@ docker compose exec -T db psql \
 ```
 
 The index uses cosine-distance operator support with m = 16 and ef_construction = 64. The index is created after loading embeddings so it includes the populated collection.
+
+8. Run semantic search
+
+``` bash
+python scripts/fragrance_search.py
+```
+
+Enter natural-language fragrance descriptions to retrieve the ten nearest perfumes ranked by cosine similarity. Multiple searches can be performed in one session. To exit, type `quit`
+
+## Exact vs. HNSW Evaluation
+
+Run the evaluation:
+
+```bash
+python scripts/evaluate_search.py
+```
+
+The script compares exact search with HNSW using 8 natural-language queries. It measures recall@10 and median retrieval latency at `ef_search` values of 10, 40, and 100.
+
+Each method uses 3 warmup runs and 20 timed runs per query. Model loading and embedding generation are excluded from the latency measurements.
+
+## Concurrency
+
+There are two SQL files demonstrating a non-repeatable read using two PostgreSQL sessions
+
+Open two terminals and connect each to the database:
+
+```bash
+docker compose exec db psql -U postgres -d fragrance_project
+```
+
+Follow the comments in `concurrency_session_a.sql` and `concurrency_session_b.sql`, executing the statements in the indicated order. TF Oud Wood is used for this demonstration.
+
+Under READ COMMITTED, Session A sees Session B's committed change on its second read. Under REPEATABLE READ, Session A continues to see the original description until the transaction ends.
+
+The original description of TF Oud Wood is restored afterward.
 
 ## Data attribution
 
