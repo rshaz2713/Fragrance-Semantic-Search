@@ -32,39 +32,75 @@ def search_perfumes(conn, query_vector):
         return cur.fetchall()
 
 
+
 def main():
-    print("Fragrance semantic search")
+    print("Fragrance Semantic Search")
+    print("Describe a fragrance to find similar perfumes.")
+    print("Type 'quit' or 'exit' to close the application.\n")
 
     model = SentenceTransformer(MODEL_NAME)
-
-    query = input("\nDescribe the fragrance you're looking for: ").strip()
-
-    if not query:
-        print("Search query cannot be empty.")
-        return
-    
-    query_vector = model.encode(
-        query,
-        normalize_embeddings=True
-    )
-
-    print(f"Query: {query}")
-    print(f"Embedding dimensions: {len(query_vector)}")
 
     with psycopg.connect(
         host=os.environ["HOST"],
         port=os.environ["PORT"],
         dbname=os.environ["DATABASE"],
         user=os.environ["PGUSER"],
-        password=os.environ["PASSWORD"]
+        password=os.environ["PASSWORD"],
     ) as conn:
 
-        results = search_perfumes(conn, query_vector)
+        while True:
+            query = input("\nDescribe a fragrance: ").strip()
 
-        print("\nTop 10 matching fragrances:\n")
+            if query.lower() in ("quit", "exit"):
+                print("Goodbye.")
+                break
 
-        for rank, (name, house, similarity) in enumerate(results, start=1):
-            print(f"{rank}. {name} by {house} | Similarity: {similarity}")
+            if not query:
+                print("Please enter a fragrance description.")
+                continue
+
+            query_vector = model.encode(
+                query,
+                normalize_embeddings=True,
+            )
+
+            assert len(query_vector) == 384
+
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT p.name, h.name AS house,
+                        ROUND(
+                            (1 - (p.embedding <=> %s::vector))::numeric,
+                            4
+                        ) AS cosine_similarity
+                        FROM perfume p
+                        JOIN house h ON p.house_id = h.house_id
+                        WHERE p.embedding IS NOT NULL
+                        ORDER BY p.embedding <=> %s::vector
+                        LIMIT 10;
+                    """,
+                    (
+                        to_pgvector(query_vector),
+                        to_pgvector(query_vector),
+                    ),
+                )
+
+                results = cur.fetchall()
+
+            if not results:
+                print("No matching fragrances found.")
+                continue
+
+            print("\nTop 10 fragrance matches:\n")
+
+            for rank, (name, house, similarity) in enumerate(
+                results, start=1
+            ):
+                print(
+                    f"{rank}. {name} | {house} "
+                    f"| Similarity: {similarity:.4f}"
+                )
 
 
 if __name__ == "__main__":
