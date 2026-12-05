@@ -13,9 +13,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-DIMENSIONS = 384
+# Dimensions were always kept at 384
 
-# These are the natural language queries used for evaluation
+# These are the natural language queries used for evaluation.
+# You can swap them with different ones
 QUERIES = [
     "A warm, spicy fragrance with amber and oud",
     "A fresh citrus fragrance for a hot summer afternoon",
@@ -154,10 +155,9 @@ def main():
     )
     
     assert len(embeddings) == len(QUERIES)
-    assert all(len(vector) == DIMENSIONS for vector in embeddings)
+    assert all(len(vector) == 384 for vector in embeddings)
 
     print(f"Generated {len(embeddings)} query embeddings")
-    print(f"Dimensions per query: {DIMENSIONS}")
 
     with psycopg.connect(
         host=os.environ["HOST"],
