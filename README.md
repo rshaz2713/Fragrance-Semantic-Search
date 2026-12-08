@@ -1,6 +1,6 @@
 # Fragrance Semantic Search
 
-A PostgreSQL and pgvector-based application for searching fragrances using natural-language descriptions. As of now, the app is a CLI prototype.
+A CLI app with PostgreSQL and pgvector-based for searching fragrances using natural-language descriptions. The idea is to let users search by the kind of scent they want without needing to know specific perfume names/notes beforehand.
 
 The system combines a relational database of fragrance houses, perfumes, and notes with semantic vector search. Users can describe a scent (e.g., "a warm spicy fragrance with amber and oud").
 
@@ -11,8 +11,9 @@ Tech Stack:
 * HNSW indexing for approx. cosine-distance search
 * Docker Compose and GitHub Actions
 
+![Fragrance search example](assets/search-example.png)
 
-## Repo Structure
+## File Structure
 
 ```
 sql/schema.sql                  Database schema and constraints
@@ -30,19 +31,11 @@ scripts/vector_utils.py         Shared vector serialization
 
 This project uses the 10/29/2026 snapshot of the [Scento Perfume Database](https://huggingface.co/datasets/scento/perfume-database). (See bottom of README.md for license)
 
-The collection contains:
-* 160 fragrance houses
-* 1479 perfumes
-* 12,271 perfume-note relationships
+The collection contains 160 fragrance houses, 1,479 perfumes and 12,271 perfume-note relationships. Embeddings were generated with 384 dimensions using this data. 
 
-Embeddings were generated with 384 dimensions using this data.
+There are limitations. The dataset is small and HNSW didn't show a meaningful latency improvement over exact search from experiments. Most importantly, embedding similarity doesn't guarantee that every retrieved fragrance matches your preferences
 
-There are limitations:
-* The dataset is relatively small and HNSW did not show a meaningful latency improvement over exact search in our experiments
-* Embedding similarity doesn't guarantee that every retrieved fragrance matches your preferences
-* Embeddings must be regenerated if the source attributes change
-
-## Database Design
+## Schema Design
 
 The relational schema, defined in [schema.sql](sql/schema.sql), consists of 3 tables:
 * `house`: fragrance houses and associated metadata
@@ -133,15 +126,13 @@ Enter natural-language fragrance descriptions to retrieve the ten nearest perfum
 
 ## Exact vs. HNSW Evaluation
 
+The script compares exact search with HNSW using 8 natural-language queries. It measures recall@10 and median retrieval latency at `ef_search` values of 10, 40, and 100. Each method uses 3 warmup runs and 20 timed runs per query. Model loading and embedding generation are excluded from the latency measurements.
+
 Run the evaluation:
 
 ```bash
 python scripts/evaluate_search.py
 ```
-
-The script compares exact search with HNSW using 8 natural-language queries. It measures recall@10 and median retrieval latency at `ef_search` values of 10, 40, and 100.
-
-Each method uses 3 warmup runs and 20 timed runs per query. Model loading and embedding generation are excluded from the latency measurements.
 
 You can use your own custom queries for different experimentation and results
 
@@ -155,13 +146,11 @@ Open two terminals and connect each to the database:
 docker compose exec db psql -U postgres -d fragrance_project
 ```
 
-Follow the comments in `concurrency_session_a.sql` and `concurrency_session_b.sql`, executing the statements in the indicated order. TF Oud Wood is used for this demonstration.
+Follow the comments in `concurrency_session_a.sql` and `concurrency_session_b.sql`, executing the statements in the indicated order. TF Oud Wood is used for this demonstration with its original description restored afterwards.
 
 Under READ COMMITTED, Session A sees Session B's committed change on its second read. Under REPEATABLE READ, Session A continues to see the original description until the transaction ends.
 
-The original description of TF Oud Wood is restored afterward.
-
-## Data attribution
+## Dataset Attribution
 
 Scento Perfume Database (October 29, 2026). Scento. https://www.scento.com/perfume-database
 
